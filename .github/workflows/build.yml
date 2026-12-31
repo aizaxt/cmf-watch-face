@@ -22,21 +22,72 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Fetch Mi Create compiler binaries
+      - name: Fetch Mi Create unpacker binary
         run: |
           git clone --depth 1 --filter=blob:none --sparse https://github.com/ooflet/Mi-Create.git mi-create
           git -C mi-create sparse-checkout set src/compiler
           Get-ChildItem -Force mi-create\src\compiler
+
+      - name: Fetch Gen1 EasyFace compiler (EasyFace_setup.msi)
+        run: |
+          python -m pip install --quiet gdown
+          gdown --folder "https://drive.google.com/drive/folders/1mtKY4VPxt7iCHEGvDxTw743v9ZUAG20N" -O easyface_drive 2>&1 | Tee-Object -FilePath gen1_ls.log
+          "=== DRIVE FILES ===" | Tee-Object -FilePath gen1_ls.log -Append
+          Get-ChildItem -Recurse easyface_drive | Select-Object FullName, Length | Out-String | Tee-Object -FilePath gen1_ls.log -Append
+          $msi = Get-ChildItem -Recurse easyface_drive -Filter "*.msi" | Select-Object -First 1
+          if (-not $msi) { throw "No .msi file found in easyface_drive" }
+          $targetDir = Join-Path (Get-Location).Path "easyface_gen1"
+          New-Item -ItemType Directory -Force -Path $targetDir | Out-Null
+          $proc = Start-Process -FilePath "msiexec.exe" -ArgumentList "/a", "`"$($msi.FullName)`"", "/qn", "TARGETDIR=`"$targetDir`"" -Wait -NoNewWindow -PassThru
+          "msiexec exit code: $($proc.ExitCode)" | Tee-Object -FilePath gen1_ls.log -Append
+          $exes = Get-ChildItem -Recurse $targetDir -Filter "*.exe" -ErrorAction SilentlyContinue
+          if (-not $exes) {
+            "No .exe from msiexec /a, trying 7z fallback..." | Tee-Object -FilePath gen1_ls.log -Append
+            7z x "$($msi.FullName)" "-o$targetDir" -y 2>&1 | Tee-Object -FilePath gen1_ls.log -Append
+          }
+          "=== EXTRACTED FILES ===" | Tee-Object -FilePath gen1_ls.log -Append
+          Get-ChildItem -Recurse $targetDir | Select-Object FullName, Length | Out-String | Tee-Object -FilePath gen1_ls.log -Append
+          "=== DEVICE INFO XML SNIPPETS ===" | Tee-Object -FilePath gen1_ls.log -Append
+          Get-ChildItem -Recurse $targetDir -Filter "*.xml" -ErrorAction SilentlyContinue | ForEach-Object {
+            $matches = Select-String -Path $_.FullName -Pattern 'DeviceInfo|Preview|Type="1"' -SimpleMatch:$false -ErrorAction SilentlyContinue
+            if ($matches) {
+              "--- $($_.FullName) ---" | Tee-Object -FilePath gen1_ls.log -Append
+              ($matches | Select-Object -First 20 | ForEach-Object { $_.Line }) | Out-String | Tee-Object -FilePath gen1_ls.log -Append
+            }
+          }
 
       - name: Compile CMF_Nothing_Modular.fprj
         run: |
           New-Item -ItemType Directory -Force -Path "CMF_Nothing_Modular\output", "CMF_Nothing_Modular\AOD\output" | Out-Null
           $fprj = (Resolve-Path "CMF_Nothing_Modular\CMF_Nothing_Modular.fprj").Path
           $outDir = (Resolve-Path "CMF_Nothing_Modular\output").Path
-          & ".\mi-create\src\compiler\compile.exe" -b $fprj $outDir "CMF_Nothing_Modular.face" "1461256429" 2>&1 | Tee-Object -FilePath compile.log
-          $code = $LASTEXITCODE
+          $compilers = Get-ChildItem -Recurse easyface_gen1 -Filter "*.exe" | Where-Object { $_.Name -match 'compil' }
+          "Found compiler candidates:`n$($compilers.FullName -join "`n")" | Tee-Object -FilePath compile.log
+          $compiler = $compilers | Sort-Object { if ($_.Name -ieq 'Compiler.exe' -or $_.Name -ieq 'compile.exe') { 0 } else { 1 } } | Select-Object -First 1
+          if (-not $compiler) {
+            throw "No compiler .exe found in easyface_gen1"
+          }
+          "Using compiler: $($compiler.FullName)" | Tee-Object -FilePath compile.log -Append
+          Push-Location $compiler.DirectoryName
+          "=== Attempt 1: 5 args ===" | Tee-Object -FilePath "$env:GITHUB_WORKSPACE\compile.log" -Append
+          & $compiler.FullName -b $fprj $outDir "CMF_Nothing_Modular.face" "1461256429" 2>&1 | Tee-Object -FilePath "$env:GITHUB_WORKSPACE\compile.log" -Append
+          $code1 = $LASTEXITCODE
+          "Exit code 1: $code1" | Tee-Object -FilePath "$env:GITHUB_WORKSPACE\compile.log" -Append
+          $built = Get-ChildItem -Force $outDir | Where-Object { $_.Extension -in '.face', '.bin' }
+          if (-not $built) {
+            "=== Attempt 2: 4 args ===" | Tee-Object -FilePath "$env:GITHUB_WORKSPACE\compile.log" -Append
+            & $compiler.FullName -b $fprj $outDir "CMF_Nothing_Modular.face" 2>&1 | Tee-Object -FilePath "$env:GITHUB_WORKSPACE\compile.log" -Append
+            "Exit code 2: $LASTEXITCODE" | Tee-Object -FilePath "$env:GITHUB_WORKSPACE\compile.log" -Append
+            $built = Get-ChildItem -Force $outDir | Where-Object { $_.Extension -in '.face', '.bin' }
+          }
+          if (-not $built) {
+            "=== Usage probe: -h ===" | Tee-Object -FilePath "$env:GITHUB_WORKSPACE\compile.log" -Append
+            & $compiler.FullName -h 2>&1 | Tee-Object -FilePath "$env:GITHUB_WORKSPACE\compile.log" -Append
+            "=== Usage probe: no args ===" | Tee-Object -FilePath "$env:GITHUB_WORKSPACE\compile.log" -Append
+            & $compiler.FullName 2>&1 | Tee-Object -FilePath "$env:GITHUB_WORKSPACE\compile.log" -Append
+          }
+          Pop-Location
           Get-ChildItem -Force $outDir | Out-String | Tee-Object -FilePath output_ls.log
-          if ($code -ne 0) { exit $code }
 
       - name: Patch Watchface ID and stage dist/
         run: |
@@ -87,10 +138,10 @@ jobs:
         run: |
           $fence = '```'
           $parts = @("### Build Failure Diagnostics")
-          foreach ($f in @("compile.log", "output_ls.log", "patch.log", "unpack.log")) {
+          foreach ($f in @("gen1_ls.log", "compile.log", "output_ls.log", "patch.log", "unpack.log")) {
             if (Test-Path $f) {
               $txt = Get-Content -Raw $f
-              if ($txt.Length -gt 8000) { $txt = $txt.Substring($txt.Length - 8000) }
+              if ($txt.Length -gt 6000) { $txt = "...(truncated)...`n" + $txt.Substring($txt.Length - 6000) }
               $parts += "`n#### $f`n${fence}text`n$txt`n${fence}"
             }
           }
