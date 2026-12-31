@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+dist/
+mi-create/
+unpack_test/
+CMF_Nothing_Modular/output/
+CMF_Nothing_Modular/AOD/output/

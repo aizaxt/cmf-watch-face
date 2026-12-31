@@ -1,0 +1,78 @@
+name: Build Xiaomi Watch Face
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-watchface:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Fetch Mi Create compiler binaries
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/ooflet/Mi-Create.git mi-create
+          git -C mi-create sparse-checkout set src/compiler
+          Get-ChildItem -Force mi-create\src\compiler
+
+      - name: Compile CMF_Nothing_Modular.fprj
+        run: |
+          New-Item -ItemType Directory -Force -Path "CMF_Nothing_Modular\output", "CMF_Nothing_Modular\AOD\output" | Out-Null
+          $fprj = (Resolve-Path "CMF_Nothing_Modular\CMF_Nothing_Modular.fprj").Path
+          $outDir = (Resolve-Path "CMF_Nothing_Modular\output").Path
+          & ".\mi-create\src\compiler\compile.exe" -b $fprj $outDir "CMF_Nothing_Modular.face" "1461256429"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem -Force $outDir
+
+      - name: Patch Watchface ID and stage dist/
+        run: |
+          python scripts/patch_and_verify.py
+
+      - name: Round-trip verify with unpack.exe
+        run: |
+          New-Item -ItemType Directory -Force -Path unpack_test | Out-Null
+          $binPath = (Resolve-Path "dist\CMF_Nothing_Modular.bin").Path
+          $unpackExe = (Resolve-Path "mi-create\src\compiler\unpack.exe").Path
+          Push-Location unpack_test
+          & $unpackExe $binPath
+          $code = $LASTEXITCODE
+          Pop-Location
+          if ($code -ne 0) { exit $code }
+          python scripts/check_unpacked.py
+
+      - name: Upload compiled artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cmf-watchface-dist
+          path: dist/
+
+      - name: Publish GitHub Release v1.0.0
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete v1.0.0 --cleanup-tag --yes 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "No existing v1.0.0 release to delete."
+          }
+          gh release create v1.0.0 `
+            dist/CMF_Nothing_Modular.bin `
+            dist/CMF_Nothing_Modular.face `
+            dist/CMF_Nothing_Modular_ColorSport.zip `
+            dist/normal_render.png `
+            dist/aod_render.png `
+            --target "${{ github.sha }}" `
+            --title "CMF Modular // 01 — Xiaomi Watch Color Sport (v1.0.0)" `
+            --notes "Compiled & round-trip verified CMF Watch Pro 2 Modular Grid watch face for Xiaomi Watch Color Sport (Mi Watch, 454x454). Watchface ID: 167892041."
