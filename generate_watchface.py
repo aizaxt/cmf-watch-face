@@ -879,6 +879,13 @@ def generate_digit_set(
         )
         sprite.save(os.path.join(images_dir, fname), "PNG")
         names.append(fname)
+    # 11th item required by Gen1 EasyFace Compiler.exe (negative/dash sign)
+    neg_fname = f"{prefix}_neg.png"
+    neg_sprite = render_dot_glyph(
+        "-", width, height, color, dot_ratio=dot_ratio, pad_x=pad_x, pad_y=pad_y, ghost_color=ghost_color
+    )
+    neg_sprite.save(os.path.join(images_dir, neg_fname), "PNG")
+    names.append(neg_fname)
     return "|".join(names)
 
 

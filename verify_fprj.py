@@ -209,8 +209,8 @@ def validate_and_render(
                 errors.append(f"[{wlabel}] Invalid Value_Src: {val_src!r}")
             raw_list = a.get("BitmapList", "")
             entries = raw_list.split("|") if raw_list else []
-            if len(entries) != 10:
-                errors.append(f"[{wlabel}] Shape=32 BitmapList must have 10 sprites, got {len(entries)}")
+            if len(entries) != 11:
+                errors.append(f"[{wlabel}] Shape=32 BitmapList must have 11 sprites (0-9 + neg), got {len(entries)}")
             sprites: list[Image.Image] = []
             for entry in entries:
                 if ":" in entry or "(" in entry:
@@ -218,7 +218,7 @@ def validate_and_render(
                 img = check_file(images_dir, entry, errors, wlabel)
                 if img is not None:
                     sprites.append(img)
-            if len(sprites) == 10:
+            if len(sprites) == 11:
                 dw, dh = sprites[0].size
                 digits = int(a.get("Digits", "1"))
                 spacing = int(a.get("Spacing", "0"))

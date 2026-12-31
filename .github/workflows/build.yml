@@ -69,25 +69,12 @@ jobs:
           }
           "Using compiler: $($compiler.FullName)" | Tee-Object -FilePath compile.log -Append
           Push-Location $compiler.DirectoryName
-          "=== Attempt 1: 5 args ===" | Tee-Object -FilePath "$env:GITHUB_WORKSPACE\compile.log" -Append
           & $compiler.FullName -b $fprj $outDir "CMF_Nothing_Modular.face" "1461256429" 2>&1 | Tee-Object -FilePath "$env:GITHUB_WORKSPACE\compile.log" -Append
-          $code1 = $LASTEXITCODE
-          "Exit code 1: $code1" | Tee-Object -FilePath "$env:GITHUB_WORKSPACE\compile.log" -Append
-          $built = Get-ChildItem -Force $outDir | Where-Object { $_.Extension -in '.face', '.bin' }
-          if (-not $built) {
-            "=== Attempt 2: 4 args ===" | Tee-Object -FilePath "$env:GITHUB_WORKSPACE\compile.log" -Append
-            & $compiler.FullName -b $fprj $outDir "CMF_Nothing_Modular.face" 2>&1 | Tee-Object -FilePath "$env:GITHUB_WORKSPACE\compile.log" -Append
-            "Exit code 2: $LASTEXITCODE" | Tee-Object -FilePath "$env:GITHUB_WORKSPACE\compile.log" -Append
-            $built = Get-ChildItem -Force $outDir | Where-Object { $_.Extension -in '.face', '.bin' }
-          }
-          if (-not $built) {
-            "=== Usage probe: -h ===" | Tee-Object -FilePath "$env:GITHUB_WORKSPACE\compile.log" -Append
-            & $compiler.FullName -h 2>&1 | Tee-Object -FilePath "$env:GITHUB_WORKSPACE\compile.log" -Append
-            "=== Usage probe: no args ===" | Tee-Object -FilePath "$env:GITHUB_WORKSPACE\compile.log" -Append
-            & $compiler.FullName 2>&1 | Tee-Object -FilePath "$env:GITHUB_WORKSPACE\compile.log" -Append
-          }
+          $code = $LASTEXITCODE
+          "Exit code: $code" | Tee-Object -FilePath "$env:GITHUB_WORKSPACE\compile.log" -Append
           Pop-Location
           Get-ChildItem -Force $outDir | Out-String | Tee-Object -FilePath output_ls.log
+          if ($code -ne 0) { exit $code }
 
       - name: Patch Watchface ID and stage dist/
         run: |

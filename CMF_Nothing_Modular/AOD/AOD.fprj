@@ -2,10 +2,10 @@
 <FaceProject DeviceType="1" Id="167892041">
   <Screen Title="CMF Modular AOD" Bitmap="preview.png">
     <Widget Shape="30" Name="aod_bg" Bitmap="aod_bg.png" X="0" Y="0" Width="454" Height="454" Alpha="255" Visible_Src="0"/>
-    <Widget Shape="32" Name="aod_hour" BitmapList="aod_time_0.png|aod_time_1.png|aod_time_2.png|aod_time_3.png|aod_time_4.png|aod_time_5.png|aod_time_6.png|aod_time_7.png|aod_time_8.png|aod_time_9.png" X="99" Y="170" Width="110" Height="72" Alpha="255" Visible_Src="0" Digits="2" Alignment="2" Value_Src="8" Spacing="6" Blanking="0"/>
+    <Widget Shape="32" Name="aod_hour" BitmapList="aod_time_0.png|aod_time_1.png|aod_time_2.png|aod_time_3.png|aod_time_4.png|aod_time_5.png|aod_time_6.png|aod_time_7.png|aod_time_8.png|aod_time_9.png|aod_time_neg.png" X="99" Y="170" Width="110" Height="72" Alpha="255" Visible_Src="0" Digits="2" Alignment="2" Value_Src="8" Spacing="6" Blanking="0"/>
     <Widget Shape="30" Name="aod_colon" Bitmap="aod_colon.png" X="219" Y="170" Width="16" Height="72" Alpha="255" Visible_Src="0"/>
-    <Widget Shape="32" Name="aod_min" BitmapList="aod_time_0.png|aod_time_1.png|aod_time_2.png|aod_time_3.png|aod_time_4.png|aod_time_5.png|aod_time_6.png|aod_time_7.png|aod_time_8.png|aod_time_9.png" X="245" Y="170" Width="110" Height="72" Alpha="255" Visible_Src="0" Digits="2" Alignment="0" Value_Src="9" Spacing="6" Blanking="0"/>
+    <Widget Shape="32" Name="aod_min" BitmapList="aod_time_0.png|aod_time_1.png|aod_time_2.png|aod_time_3.png|aod_time_4.png|aod_time_5.png|aod_time_6.png|aod_time_7.png|aod_time_8.png|aod_time_9.png|aod_time_neg.png" X="245" Y="170" Width="110" Height="72" Alpha="255" Visible_Src="0" Digits="2" Alignment="0" Value_Src="9" Spacing="6" Blanking="0"/>
     <Widget Shape="31" Name="aod_week" BitmapList="(0):aod_wk_0.png|(1):aod_wk_1.png|(2):aod_wk_2.png|(3):aod_wk_3.png|(4):aod_wk_4.png|(5):aod_wk_5.png|(6):aod_wk_6.png" X="181" Y="266" Width="56" Height="16" Alpha="255" Alignment="0" DefaultIndex="4" Index_Src="12" Spacing="0" Blanking="0" Visible_Src="0"/>
-    <Widget Shape="32" Name="aod_day" BitmapList="aod_day_0.png|aod_day_1.png|aod_day_2.png|aod_day_3.png|aod_day_4.png|aod_day_5.png|aod_day_6.png|aod_day_7.png|aod_day_8.png|aod_day_9.png" X="247" Y="266" Width="26" Height="16" Alpha="255" Visible_Src="0" Digits="2" Alignment="0" Value_Src="11" Spacing="2" Blanking="0"/>
+    <Widget Shape="32" Name="aod_day" BitmapList="aod_day_0.png|aod_day_1.png|aod_day_2.png|aod_day_3.png|aod_day_4.png|aod_day_5.png|aod_day_6.png|aod_day_7.png|aod_day_8.png|aod_day_9.png|aod_day_neg.png" X="247" Y="266" Width="26" Height="16" Alpha="255" Visible_Src="0" Digits="2" Alignment="0" Value_Src="11" Spacing="2" Blanking="0"/>
   </Screen>
 </FaceProject>
