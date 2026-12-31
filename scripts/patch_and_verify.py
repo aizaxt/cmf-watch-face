@@ -10,6 +10,11 @@ import shutil
 import struct
 import sys
 
+_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+from pack_mwz import build_mwz, verify_mwz
+
 TARGET_ID = b"167892041"
 OUTPUT_DIR = os.path.join("CMF_Nothing_Modular", "output")
 PREFERRED_FACE = os.path.join(OUTPUT_DIR, "CMF_Nothing_Modular.face")
@@ -125,6 +130,14 @@ def main() -> int:
         f.write(data)
     with open(bin_out, "wb") as f:
         f.write(data)
+
+    preview_png = os.path.join("CMF_Nothing_Modular", "images", "preview.png")
+    mwz_out = os.path.join(DIST_DIR, "CMF_Nothing_Modular.mwz")
+    build_mwz(bin_out, preview_png, mwz_out, name="CMF Modular")
+    mwz_info = verify_mwz(mwz_out, expected_bin_path=bin_out)
+    report_lines.append(
+        f"- **MWZ Package:** `CMF_Nothing_Modular.mwz` (`{mwz_info['size']}` bytes, `MWZ VERIFICATION PASSED` — `preview/preview.png`, `resources/manifest.xml`, `uidmap.map`, `face.bin`)"
+    )
 
     for extra in ("CMF_Nothing_Modular_ColorSport.zip", "normal_render.png", "aod_render.png"):
         if os.path.isfile(extra):
