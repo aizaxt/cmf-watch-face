@@ -44,11 +44,15 @@ def main() -> int:
     aod_found = False
     md_lines = ["", "## Round-Trip Unpack Verification", ""]
 
+    import re
+
     for fp in sorted(fprj_files):
         rel = os.path.relpath(fp, UNPACK_DIR)
         is_aod = "aod" in rel.lower().split(os.sep)[:-1] or os.path.basename(fp).lower() == "aod.fprj"
-        tree = ET.parse(fp)
-        root_el = tree.getroot()
+        raw_bytes = open(fp, "rb").read()
+        raw_text = raw_bytes.decode("utf-8-sig", errors="replace")
+        raw_text = re.sub(r'<\?xml[^>]*\?>', "", raw_text, count=1)
+        root_el = ET.fromstring(raw_text.strip())
         screen = root_el.find("Screen")
         widgets = screen.findall("Widget") if screen is not None else []
         kind = "AOD" if is_aod else "NORMAL"
