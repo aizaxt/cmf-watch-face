@@ -75,4 +75,4 @@ jobs:
             dist/aod_render.png `
             --target "${{ github.sha }}" `
             --title "CMF Modular // 01 — Xiaomi Watch Color Sport (v1.0.0)" `
-            --notes "Compiled & round-trip verified CMF Watch Pro 2 Modular Grid watch face for Xiaomi Watch Color Sport (Mi Watch, 454x454). Watchface ID: 167892041."
+            --notes-file dist/BUILD_REPORT.md

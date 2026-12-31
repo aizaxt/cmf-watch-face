@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify round-trip unpacked .fprj project files and extracted PNG assets in unpack_test/."""
+"""Verify round-trip unpacked .fprj project files and PNG assets, appending summary to dist/BUILD_REPORT.md."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 UNPACK_DIR = "unpack_test"
+REPORT_PATH = os.path.join("dist", "BUILD_REPORT.md")
 
 
 def main() -> int:
@@ -41,6 +42,7 @@ def main() -> int:
 
     normal_widgets = 0
     aod_found = False
+    md_lines = ["", "## Round-Trip Unpack Verification", ""]
 
     for fp in sorted(fprj_files):
         rel = os.path.relpath(fp, UNPACK_DIR)
@@ -49,16 +51,40 @@ def main() -> int:
         root_el = tree.getroot()
         screen = root_el.find("Screen")
         widgets = screen.findall("Widget") if screen is not None else []
-        print(f"\n=== {rel} ({'AOD' if is_aod else 'NORMAL'}) ===")
+        kind = "AOD" if is_aod else "NORMAL"
+        print(f"\n=== {rel} ({kind}) ===")
         print(f"  FaceProject attrs: {root_el.attrib}")
         print(f"  Screen attrs     : {screen.attrib if screen is not None else None}")
         print(f"  Widget count     : {len(widgets)}")
+        md_lines += [
+            f"### `{rel}` ({kind})",
+            f"- **FaceProject:** `{root_el.attrib}`",
+            f"- **Screen:** `{screen.attrib if screen is not None else None}`",
+            f"- **Widgets (`{len(widgets)}`):**",
+        ]
         for w in widgets:
-            print(f"    - Name={w.attrib.get('Name')!r} Shape={w.attrib.get('Shape')!r} X={w.attrib.get('X')} Y={w.attrib.get('Y')} W={w.attrib.get('Width')} H={w.attrib.get('Height')}")
+            desc = (
+                f"`{w.attrib.get('Name')}` (Shape `{w.attrib.get('Shape')}`, "
+                f"pos `{w.attrib.get('X')},{w.attrib.get('Y')}`, "
+                f"size `{w.attrib.get('Width')}x{w.attrib.get('Height')}`)"
+            )
+            print(f"    - {desc}")
+            md_lines.append(f"  - {desc}")
         if is_aod:
             aod_found = True
         else:
             normal_widgets = max(normal_widgets, len(widgets))
+
+    md_lines += [
+        "",
+        f"- **Extracted PNG count:** `{png_count}`",
+        f"- **AOD packed:** `{'Yes' if aod_found else 'No'}`",
+        f"- **Status:** `{'ROUND-TRIP CHECK PASSED' if normal_widgets >= 15 else 'FAILED'}`",
+    ]
+
+    if os.path.isdir("dist"):
+        with open(REPORT_PATH, "a", encoding="utf-8") as rf:
+            rf.write("\n".join(md_lines) + "\n")
 
     print(f"\nSummary: normal_widgets={normal_widgets}, aod_found={aod_found}, total_pngs={png_count}")
     if normal_widgets < 15:
