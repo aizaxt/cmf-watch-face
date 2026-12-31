@@ -33,13 +33,15 @@ jobs:
           New-Item -ItemType Directory -Force -Path "CMF_Nothing_Modular\output", "CMF_Nothing_Modular\AOD\output" | Out-Null
           $fprj = (Resolve-Path "CMF_Nothing_Modular\CMF_Nothing_Modular.fprj").Path
           $outDir = (Resolve-Path "CMF_Nothing_Modular\output").Path
-          & ".\mi-create\src\compiler\compile.exe" -b $fprj $outDir "CMF_Nothing_Modular.face" "1461256429"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Get-ChildItem -Force $outDir
+          & ".\mi-create\src\compiler\compile.exe" -b $fprj $outDir "CMF_Nothing_Modular.face" "1461256429" 2>&1 | Tee-Object -FilePath compile.log
+          $code = $LASTEXITCODE
+          Get-ChildItem -Force $outDir | Out-String | Tee-Object -FilePath output_ls.log
+          if ($code -ne 0) { exit $code }
 
       - name: Patch Watchface ID and stage dist/
         run: |
-          python scripts/patch_and_verify.py
+          python scripts/patch_and_verify.py 2>&1 | Tee-Object -FilePath patch.log
+          exit $LASTEXITCODE
 
       - name: Round-trip verify with unpack.exe
         run: |
@@ -47,11 +49,12 @@ jobs:
           $binPath = (Resolve-Path "dist\CMF_Nothing_Modular.bin").Path
           $unpackExe = (Resolve-Path "mi-create\src\compiler\unpack.exe").Path
           Push-Location unpack_test
-          & $unpackExe $binPath
+          & $unpackExe $binPath 2>&1 | Tee-Object -FilePath ..\unpack.log
           $code = $LASTEXITCODE
           Pop-Location
           if ($code -ne 0) { exit $code }
-          python scripts/check_unpacked.py
+          python scripts/check_unpacked.py 2>&1 | Tee-Object -FilePath unpack.log -Append
+          exit $LASTEXITCODE
 
       - name: Upload compiled artifacts
         uses: actions/upload-artifact@v4
@@ -76,3 +79,20 @@ jobs:
             --target "${{ github.sha }}" `
             --title "CMF Modular // 01 — Xiaomi Watch Color Sport (v1.0.0)" `
             --notes-file dist/BUILD_REPORT.md
+
+      - name: Post failure diagnostics to commit comment
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $fence = '```'
+          $parts = @("### Build Failure Diagnostics")
+          foreach ($f in @("compile.log", "output_ls.log", "patch.log", "unpack.log")) {
+            if (Test-Path $f) {
+              $txt = Get-Content -Raw $f
+              if ($txt.Length -gt 8000) { $txt = $txt.Substring($txt.Length - 8000) }
+              $parts += "`n#### $f`n${fence}text`n$txt`n${fence}"
+            }
+          }
+          ($parts -join "`n") | Set-Content -Encoding utf8 diag.md
+          gh api -X POST "repos/${{ github.repository }}/commits/${{ github.sha }}/comments" -F "body=@diag.md"
